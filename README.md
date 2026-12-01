@@ -1,76 +1,65 @@
 # Chirpie
 
-Chirpie is an AI-native news companion that transforms current events into personalized, chat-style digests. Instead of browsing dense article feeds, users receive news in a conversational format with customizable tone, themes, and follow-up exploration. :contentReference[oaicite:0]{index=0}
+Chirpie is a news companion that turns a headline into a short, chat-style conversation. Instead of reading a full article, you get a friendly opener, the key points, why it matters, and buttons to dig deeper, all in a message thread with a tone you pick.
 
-## Overview
+> **Status: prototype.** The chat digest, AI story rewriting, live Guardian search and theming work. Sign-in/sign-up are simulated (no accounts or database), and preferences are stored only in your browser.
 
-Chirpie is designed to make staying informed feel as easy as checking your messages. The product combines conversational delivery, aesthetic UI, and interactive follow-up so users can move from “just tell me the gist” to “tell me more” without leaving the chat experience. :contentReference[oaicite:1]{index=1}
+## Who it's for
 
-Early positioning is centered on:
-- General News
-- Pop Culture
-- Finance
+People who want to stay roughly informed about general news, pop culture, tech and finance but don't read long articles. The product bet is that **format and tone** are as important as summarization: a casual, conversational digest is easier to come back to every day.
 
-The MVP focuses on a chat-first daily digest, onboarding personalization, and a design-forward experience that feels warm, calm, and habit-forming. :contentReference[oaicite:2]{index=2} :contentReference[oaicite:3]{index=3}
+## What you can do
 
-## Problem
+- **Onboard** by picking interests, a tone (Gen Z, casual or professional) and a theme.
+- **Read a digest** (`/digest`): stories arrive as chat bubbles with a typing indicator, key points, a "why it matters" line and source links.
+- **Ask for more** on any story: one-line recap, why it matters, hear more, and other follow-up actions (`/api/story-action`).
+- **Search for a topic** in the chat ("anything new with Taylor Swift?"). The app queries The Guardian, can correct the query with OpenAI, and rewrites the top result in Chirpie's voice.
+- **Try the demo** (`/demo`): starts with built-in sample stories, then "Try live AI" rewrites real stories one at a time.
+- **Change themes** and account preferences (`/account`).
 
-Traditional news products are built around feeds and articles, but many users now prefer:
-- shorter updates
-- conversational delivery
-- personalized tone
-- lower-friction ways to stay informed
+## How it works
 
-Chirpie rethinks news consumption around conversation, delight, and return behavior rather than just summarization. :contentReference[oaicite:4]{index=4}
+1. A raw story (from The Guardian or a small set of curated local stories) is normalized into a fixed input shape.
+2. `POST /api/transform` sends it to OpenAI with a strict system prompt and validates the response against a Zod schema (`lib/ai/schemas/chirpie-transform.ts`).
+3. A "gravity check" (`lib/ai/gravity-check.ts`) detects serious stories (deaths, disasters, violence) and switches to a measured tone instead of a playful one.
+4. Output is sanitized and turned into chat messages in the UI.
 
-## MVP Features
+If `OPENAI_API_KEY` is missing or the call fails, every AI route falls back to a deterministic rewrite built from the story text, so the app still runs. Responses are tagged `mock` in that case.
 
-- Public landing page
-- Sign up / sign in flow
-- Onboarding for interests, tone, and style preferences
-- Chat-style digest experience
-- Daily and weekly digest modes
-- Follow-up Q&A
-- Source link-outs
-- Save and share actions
-- Theme selection
-- Account / preferences page :contentReference[oaicite:5]{index=5}
+## Tech stack
 
-## Product Principles
+Next.js 14 (App Router) · React · TypeScript · Tailwind CSS · Framer Motion · Radix UI · Zod · OpenAI API · The Guardian Open Platform API
 
-- Fast before deep
-- Cute, not childish
-- Source-aware
-- Personalization is about format too
-- Conversation should unlock depth
-- The interface is part of the product :contentReference[oaicite:6]{index=6}
+## Run it locally
 
-## Tech Stack
+```bash
+npm install
+npm run dev
+```
 
-### Frontend
-- Next.js
-- TypeScript
-- Tailwind CSS
-- Framer Motion
-- shadcn/ui
+Open http://localhost:3000. Optional environment variables, in `.env.local`:
 
-### Backend / Infrastructure
-- Next.js route handlers / server actions
-- Supabase or Neon (Postgres)
-- Upstash / Redis for caching and scheduled jobs
+| Variable | Purpose |
+| --- | --- |
+| `OPENAI_API_KEY` | Enables live AI rewriting and follow-ups. Without it, deterministic fallbacks are used. |
+| `OPENAI_TRANSFORM_MODEL` | Model for story rewriting (default `gpt-4o`). |
+| `OPENAI_ACTION_MODEL` | Model for follow-up actions (default `gpt-4o-mini`). |
+| `GUARDIAN_API_KEY` | Enables live story suggestions and search. Without it, curated local stories are used. |
 
-### AI Layer
-- OpenAI or Anthropic for structured news transformation, tone rewriting, digest sequencing, and conversational follow-up :contentReference[oaicite:7]{index=7}
+## What's mocked or unfinished
 
-## Design Direction
+- **Authentication is simulated.** The sign-in and sign-up forms just navigate to the digest; there are no user accounts.
+- **No backend storage.** Preferences and theme live in `localStorage`.
+- **Limited live content.** The Guardian is the only live source. A NewsAPI adapter exists in `lib/content/sources/` but isn't wired in, and the offline set contains about ten curated stories.
+- **No scheduled daily/weekly digests** yet; the digest is assembled when you open it.
+- No automated tests.
 
-Chirpie is visually inspired by soft pastel interfaces, rounded forms, pixel-accent moments, and subtle motion. The interface is intended to feel airy, warm, and playful without losing credibility. Motion should feel alive, not noisy. :contentReference[oaicite:8]{index=8}
+## Project layout
 
-## Vision
-
-Chirpie aims to become a trusted daily companion for staying informed through:
-- personalized conversational delivery
-- strong visual identity
-- calm daily ritual behavior
-- source-aware trust design :contentReference[oaicite:9]{index=9}
-
+```text
+app/            pages (landing, onboarding, digest, demo, account, auth) and API routes
+components/     digest chat UI, landing sections, onboarding, theme switcher
+lib/ai/         prompts, schemas, transform, gravity check, follow-up actions
+lib/content/    story sources (Guardian, curated), normalization
+fixtures/       sample transform inputs/outputs
+```
